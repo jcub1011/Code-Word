@@ -9,19 +9,28 @@ var _word_lbl: Label
 
 
 func _build() -> void:
+	# Vertically centre a capped, full-bleed column (fills a narrow phone, caps + centres on desktop).
+	var outer := VBoxContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(outer)
+
+	var capper := CWMaxWidth.new()
+	capper.max_width = 440
+	capper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_child(capper)
+
 	var col := VBoxContainer.new()
-	col.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 20)
-	add_child(col)
+	capper.add_child(col)
 
 	_title = heading("[ ESTABLISHING SECURE CHANNEL ]", 18, CWStyle.PURPLE, 2)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_title)
 	CWStyle.typewriter(_title, "[ ESTABLISHING SECURE CHANNEL ]")
 
 	_card = PanelContainer.new()
-	_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(_card)
 	var cardcol := VBoxContainer.new()
 	cardcol.add_theme_constant_override("separation", 10)
@@ -38,6 +47,7 @@ func _build() -> void:
 	_word_lbl.add_theme_font_size_override("font_size", 38)
 	_word_lbl.add_theme_color_override("font_color", CWStyle.WHITE)
 	_word_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_word_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cardcol.add_child(_word_lbl)
 
 

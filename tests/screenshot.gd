@@ -5,8 +5,17 @@
 ## (no --headless — it needs a GPU to capture pixels). Self-terminates.
 extends SceneTree
 
+var _viewport: SubViewport
 var _root_ctrl: Control
 var _content: MarginContainer
+var _size_tag: String = ""
+
+# Narrow phone, baseline portrait, desktop landscape — exercises the responsive cap/shrink/reflow.
+const SIZES := [
+	{"tag": "360x740", "w": 360, "h": 740},
+	{"tag": "720x1280", "w": 720, "h": 1280},
+	{"tag": "1280x800", "w": 1280, "h": 800},
+]
 
 
 func _initialize() -> void:
@@ -34,8 +43,15 @@ func _force_expire(ctx: CwContext) -> void:
 	ctx.tick(Time.get_ticks_msec())
 
 
-func _build_root() -> void:
-	get_root().size = Vector2i(720, 1280)
+func _build_root(w: int, h: int) -> void:
+	# Render into an exact-size SubViewport so logical width == w regardless of OS window minimums
+	# (a 360px OS window gets clamped; a SubViewport does not) — this is what makes the responsive
+	# cap/shrink/reflow actually testable at narrow widths.
+	_viewport = SubViewport.new()
+	_viewport.size = Vector2i(w, h)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	get_root().add_child(_viewport)
+
 	var gr = load("res://ui/game_root.gd").new()
 	var theme = gr._make_theme()
 	gr.free()
@@ -43,7 +59,7 @@ func _build_root() -> void:
 	_root_ctrl = Control.new()
 	_root_ctrl.theme = theme
 	_root_ctrl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	get_root().add_child(_root_ctrl)
+	_viewport.add_child(_root_ctrl)
 
 	var bg := TextureRect.new()
 	bg.texture = CWStyle.gradient_texture(CWStyle.BG_TOP, CWStyle.BG_BOT)
@@ -75,14 +91,26 @@ func _shoot(path: String, view: Dictionary, name: String) -> void:
 	for i in 40:
 		await process_frame
 	await RenderingServer.frame_post_draw
-	var img := get_root().get_texture().get_image()
-	img.save_png("res://_shots/%s.png" % name)
-	print("  shot: ", name)
+	var img := _viewport.get_texture().get_image()
+	img.save_png("res://_shots/%s/%s.png" % [_size_tag, name])
+	print("  shot: ", _size_tag, "/", name)
 
 
 func _shoot_all() -> void:
-	DirAccess.make_dir_recursive_absolute("res://_shots")
-	_build_root()
+	for sz in SIZES:
+		_size_tag = str(sz["tag"])
+		DirAccess.make_dir_recursive_absolute("res://_shots/%s" % _size_tag)
+		print("[SHOTS] size ", _size_tag)
+		await _shoot_size(int(sz["w"]), int(sz["h"]))
+	print("[SHOTS] done")
+	quit(0)
+
+
+func _shoot_size(w: int, h: int) -> void:
+	if _viewport != null and is_instance_valid(_viewport):
+		_viewport.queue_free()
+		await process_frame
+	_build_root(w, h)
 	await process_frame
 
 	var ctx := _make_ctx(["h", "a", "b", "c"])
@@ -130,6 +158,3 @@ func _shoot_all() -> void:
 				_force_expire(ctx)
 		g += 1
 	await _shoot("res://ui/phases/game_over_phase.gd", CwProjector.project_for(ctx.state, "h"), "7_game_over")
-
-	print("[SHOTS] done")
-	quit(0)

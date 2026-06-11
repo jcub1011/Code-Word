@@ -29,19 +29,43 @@ const FG  := Color(0.92, 0.92, 0.97)   # near-white body text (Outfit), like the
 const DIM := Color(0.62, 0.6, 0.72)    # muted secondary text
 const HOT := GOLD                       # active/highlight callouts
 
-# ── Fonts (lazy singletons; both bundled under res://assets/fonts) ──
-static var _mono: FontFile
-static var _body: FontFile
+# ── Fonts ──
+# Body = Outfit (the platform's real --font-primary, bundled). It's a VARIABLE font: loaded raw it
+# renders at the axis default (~Thin), which looks washed-out — so body/bold are FontVariations with
+# the weight pinned. Mono = the system monospace stack: the original codeword.css names 'Share Tech
+# Mono' but never loads it, so the deployed Blazor game falls back to the browser default monospace
+# (Consolas on Windows) — we mirror that rather than bundle the literal (much wider) Share Tech Mono.
+const BODY_WEIGHT := 500
+const BOLD_WEIGHT := 700
 
-static func font_mono() -> FontFile:
+static var _mono: SystemFont
+static var _outfit: FontFile
+static var _body: FontVariation
+static var _bold: FontVariation
+
+static func font_mono() -> SystemFont:
 	if _mono == null:
-		_mono = load("res://assets/fonts/ShareTechMono-Regular.ttf")
+		_mono = SystemFont.new()
+		_mono.font_names = PackedStringArray(["Cascadia Mono", "Consolas", "DejaVu Sans Mono", "Courier New", "monospace"])
 	return _mono
 
-static func font_body() -> FontFile:
+static func _outfit_at(weight: int) -> FontVariation:
+	if _outfit == null:
+		_outfit = load("res://assets/fonts/Outfit-Variable.ttf")
+	var fv := FontVariation.new()
+	fv.base_font = _outfit
+	fv.set_variation_opentype({TextServerManager.get_primary_interface().name_to_tag("weight"): weight})
+	return fv
+
+static func font_body() -> FontVariation:
 	if _body == null:
-		_body = load("res://assets/fonts/Outfit-Variable.ttf")
+		_body = _outfit_at(BODY_WEIGHT)
 	return _body
+
+static func font_bold() -> FontVariation:
+	if _bold == null:
+		_bold = _outfit_at(BOLD_WEIGHT)
+	return _bold
 
 ## Mono font with extra glyph tracking — for the wide uppercase headers (CSS letter-spacing).
 static func font_tracked(extra: int) -> FontVariation:

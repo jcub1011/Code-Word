@@ -48,19 +48,23 @@ static func caption(text: String) -> Label:
 	return l
 
 ## Mount the standard bordered/rounded/shadowed card and return its content VBox. `centered`
-## vertically centres a short card; otherwise it sits at the top. `width` caps the card width.
+## vertically centres a short card; otherwise it sits at the top. `width` is the card's MAX width:
+## via CWMaxWidth the card fills a narrow screen (and shrinks below `width`), but caps + centres on
+## a wide one — the responsive `width:100%; max-width:N; margin:auto` pattern.
 func mount_card(border: Color = CWStyle.PURPLE, centered: bool = false, width: int = 480) -> VBoxContainer:
 	var outer := VBoxContainer.new()
 	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	outer.alignment = BoxContainer.ALIGNMENT_CENTER if centered else BoxContainer.ALIGNMENT_BEGIN
 	add_child(outer)
 
+	var capper := CWMaxWidth.new()
+	capper.max_width = width
+	capper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_child(capper)
+
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", CWStyle.panel_box(border))
-	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	if width > 0:
-		card.custom_minimum_size = Vector2(width, 0)
-	outer.add_child(card)
+	capper.add_child(card)
 
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)

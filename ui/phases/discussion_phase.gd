@@ -5,7 +5,7 @@ extends PhasePanel
 var _banner_panel: PanelContainer
 var _banner_lbl: Label
 var _clues: Label
-var _vote_grid: VBoxContainer
+var _vote_grid: GridContainer
 var _lock_btn: Button
 var _end_btn: Button
 var _skip_btn: Button
@@ -20,6 +20,7 @@ func _build() -> void:
 	_banner_lbl = Label.new()
 	_banner_lbl.add_theme_font_override("font", CWStyle.font_mono())
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner_panel.add_child(_banner_lbl)
 	col.add_child(_banner_panel)
 
@@ -30,12 +31,19 @@ func _build() -> void:
 	col.add_child(_clues)
 
 	col.add_child(caption("// VOTE TO ELIMINATE"))
-	_vote_grid = VBoxContainer.new()
-	_vote_grid.add_theme_constant_override("separation", 5)
+	# Vote targets reflow into 1–3 columns by width (Blazor's `auto-fill minmax(140px)`).
+	_vote_grid = GridContainer.new()
+	_vote_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_vote_grid.add_theme_constant_override("h_separation", 6)
+	_vote_grid.add_theme_constant_override("v_separation", 5)
+	_vote_grid.resized.connect(_update_vote_columns)
 	col.add_child(_vote_grid)
 
-	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 6)
+	# HFlowContainer so the action buttons wrap onto extra rows on a narrow phone instead of forcing
+	# the card wider than the screen.
+	var btn_row := HFlowContainer.new()
+	btn_row.add_theme_constant_override("h_separation", 6)
+	btn_row.add_theme_constant_override("v_separation", 6)
 	col.add_child(btn_row)
 	_lock_btn = Button.new()
 	_lock_btn.text = "LOCK IN"
@@ -60,6 +68,7 @@ func _build() -> void:
 	btn_row.add_child(_advance_btn)
 
 	_status = caption("")
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_status)
 
 
@@ -109,7 +118,23 @@ func render(p_view: Dictionary) -> void:
 		int(view.get("skip_time_vote_count", 0)), int(view.get("required_majority", 0))]
 
 
+## Column count by viewport breakpoint (phone 1 / tablet 2 / desktop 3). Driving this off the
+## viewport — not the grid's own width — avoids a feedback loop where a multi-column grid inflates
+## the card's min width past a narrow screen and prevents it from shrinking.
+func _update_vote_columns() -> void:
+	if _vote_grid == null:
+		return
+	var vw := get_viewport_rect().size.x
+	var cols := 1
+	if vw >= 700.0:
+		cols = 3
+	elif vw >= 480.0:
+		cols = 2
+	_vote_grid.columns = cols
+
+
 func _rebuild_votes(my_target: String, locked: bool) -> void:
+	_update_vote_columns()
 	for c in _vote_grid.get_children():
 		c.queue_free()
 	for p in players():
