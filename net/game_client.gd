@@ -107,6 +107,11 @@ func _on_player_left(pid: String) -> void:
 func _on_closed(terminal: bool) -> void:
 	if terminal:
 		error_received.emit("Session ended.")
+		# Tell the host shell the session ended terminally (kicked / ticket expired / lobby gone) so
+		# it can leave the game view even if the control-plane push was missed. The shell validates
+		# the message origin before acting.
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("window.parent && window.parent.postMessage({ kb: 'session-ended' }, '*')", true)
 
 
 # ── Local delivery: host hands itself its own projected view ──

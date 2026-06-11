@@ -175,8 +175,11 @@ func _apply_intent(from_id: String, kind: String, intent: Dictionary) -> String:
 			var target := str(intent.get("target_id", ""))
 			if target == _state.host_id:
 				return "Can't kick the host."
-			# Membership is owned by the transport; the platform must drop the connection.
-			# Best-effort: remove locally so the UI updates; a real kick needs platform support.
+			# Ask the platform to evict + bar the player (their GamePlayerLeft echo drives the
+			# authoritative removal via on_player_left). Also remove locally so the host UI updates
+			# immediately and the editor loopback (no platform echo) still works.
+			if _net.has_method("kick_player"):
+				_net.kick_player(target)
 			_state.players.erase(target)
 			_state.game_scores.erase(target)
 			return ""
