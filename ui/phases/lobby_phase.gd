@@ -1,8 +1,5 @@
-## LobbyPhase — pre-game roster + host controls. Ports LobbyPhase.razor.
+## LobbyPhase — pre-game roster + host controls. Ports LobbyPhase.razor / .ctc-lobby-table.
 extends PhasePanel
-
-const FG := Color(0.6, 1.0, 0.7)
-const DIM := Color(0.35, 0.6, 0.42)
 
 var _status: Label
 var _roster_box: VBoxContainer
@@ -14,26 +11,21 @@ var _start_btn: Button
 
 
 func _build() -> void:
-	var col := VBoxContainer.new()
-	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	col.add_theme_constant_override("separation", 10)
-	add_child(col)
+	var col := mount_card(CWStyle.PURPLE, false, 520)
 
-	var title := Label.new()
-	title.add_theme_color_override("font_color", FG)
-	title.text = "[ LOBBY ]"
+	var title := heading("[ LOBBY ]", 24, CWStyle.PURPLE, 3)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 
-	_status = Label.new()
-	_status.add_theme_color_override("font_color", DIM)
+	_status = caption("")
 	col.add_child(_status)
 
 	_roster_box = VBoxContainer.new()
-	_roster_box.add_theme_constant_override("separation", 4)
+	_roster_box.add_theme_constant_override("separation", 6)
 	col.add_child(_roster_box)
 
 	_host_controls = VBoxContainer.new()
-	_host_controls.add_theme_constant_override("separation", 6)
+	_host_controls.add_theme_constant_override("separation", 8)
 	col.add_child(_host_controls)
 
 	_host_plays_check = CheckButton.new()
@@ -51,13 +43,14 @@ func _build() -> void:
 	_host_controls.add_child(games_row)
 	var games_lbl := Label.new()
 	games_lbl.text = "Games this session:"
-	games_lbl.add_theme_color_override("font_color", DIM)
+	games_lbl.add_theme_color_override("font_color", CWStyle.DIM)
 	games_row.add_child(games_lbl)
 	var minus := Button.new()
 	minus.text = "-"
 	minus.pressed.connect(func(): _adjust_games(-1))
 	games_row.add_child(minus)
 	_games_value = Label.new()
+	_games_value.add_theme_font_override("font", CWStyle.font_mono())
 	_games_value.custom_minimum_size = Vector2(28, 0)
 	_games_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	games_row.add_child(_games_value)
@@ -68,6 +61,7 @@ func _build() -> void:
 
 	_start_btn = Button.new()
 	_start_btn.text = "START TRANSMISSION"
+	CWStyle.style_button(_start_btn, CWStyle.PURPLE)
 	_start_btn.pressed.connect(func(): send(CW.INTENT_START_GAME))
 	_host_controls.add_child(_start_btn)
 
@@ -100,8 +94,12 @@ func _rebuild_roster() -> void:
 	for c in _roster_box.get_children():
 		c.queue_free()
 	for p in players():
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
+		var is_self := str(p.get("id", "")) == my_id()
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", CWStyle.row_box(CWStyle.PURPLE if is_self else CWStyle.WHITE, 0.08 if is_self else 0.05))
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 8)
+		row.add_child(hbox)
 
 		var name_lbl := Label.new()
 		var tags := []
@@ -111,20 +109,19 @@ func _rebuild_roster() -> void:
 			tags.append("SPECTATOR")
 		if not bool(p.get("connected", true)):
 			tags.append("OFFLINE")
-		var suffix := ""
-		if not tags.is_empty():
-			suffix = "  <" + ", ".join(tags) + ">"
+		var suffix := "" if tags.is_empty() else ("  <" + ", ".join(tags) + ">")
 		name_lbl.text = "> " + str(p.get("display_name", "?")) + suffix
-		name_lbl.add_theme_color_override("font_color", FG)
+		name_lbl.add_theme_color_override("font_color", CWStyle.PURPLE if is_self else CWStyle.FG)
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(name_lbl)
+		hbox.add_child(name_lbl)
 
-		if am_host() and str(p.get("id", "")) != my_id():
+		if am_host() and not is_self:
 			var kick := Button.new()
 			kick.text = "KICK"
+			CWStyle.style_button(kick, CWStyle.RED)
 			var target_id := str(p.get("id", ""))
 			kick.pressed.connect(func(): send(CW.INTENT_KICK_PLAYER, {"target_id": target_id}))
-			row.add_child(kick)
+			hbox.add_child(kick)
 
 		_roster_box.add_child(row)
 

@@ -2,28 +2,33 @@
 ## Toggle buttons; shows the tally toward the end-game majority. Ports ContinueOrEndRoundPhase.razor.
 extends PhasePanel
 
-const FG := Color(0.6, 1.0, 0.7)
-const DIM := Color(0.35, 0.6, 0.42)
-const SEL := Color(1.0, 0.55, 0.45)
-
-var _prompt: Label
 var _continue_btn: Button
 var _end_btn: Button
 var _status: Label
 
 
 func _build() -> void:
-	var col := VBoxContainer.new()
-	col.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	col.add_theme_constant_override("separation", 14)
-	col.custom_minimum_size = Vector2(360, 0)
-	add_child(col)
+	var outer := VBoxContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(outer)
 
-	_prompt = Label.new()
-	_prompt.add_theme_color_override("font_color", FG)
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.text = "Continue the mission, or end it here?"
-	col.add_child(_prompt)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", CWStyle.panel_box(CWStyle.PURPLE))
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	card.custom_minimum_size = Vector2(380, 0)
+	outer.add_child(card)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	card.add_child(col)
+
+	var prompt := Label.new()
+	prompt.add_theme_color_override("font_color", CWStyle.FG)
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prompt.text = "Continue the mission, or end it here?"
+	col.add_child(prompt)
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -40,8 +45,7 @@ func _build() -> void:
 	_end_btn.pressed.connect(func(): send(CW.INTENT_CONTINUE_OR_END_ROUND, {"vote_to_end": true}))
 	row.add_child(_end_btn)
 
-	_status = Label.new()
-	_status.add_theme_color_override("font_color", DIM)
+	_status = caption("")
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_status)
 
@@ -55,8 +59,9 @@ func render(p_view: Dictionary) -> void:
 	_end_btn.disabled = eliminated
 	_continue_btn.set_pressed_no_signal(my_vote == false)
 	_end_btn.set_pressed_no_signal(my_vote == true)
-	_continue_btn.add_theme_color_override("font_color", SEL if my_vote == false else FG)
-	_end_btn.add_theme_color_override("font_color", SEL if my_vote == true else FG)
+	# Highlight the chosen side (continue=green, end=red); the other stays the green terminal base.
+	CWStyle.style_button(_continue_btn, CWStyle.SUCCESS if my_vote == false else CWStyle.GREEN)
+	CWStyle.style_button(_end_btn, CWStyle.RED if my_vote == true else CWStyle.GREEN)
 
 	var alive := 0
 	for p in players():

@@ -2,12 +2,8 @@
 ## force advance. Ports DiscussionPhase.razor.
 extends PhasePanel
 
-const FG := Color(0.6, 1.0, 0.7)
-const DIM := Color(0.35, 0.6, 0.42)
-const HOT := Color(1.0, 0.9, 0.5)
-const SEL := Color(1.0, 0.55, 0.45)
-
-var _banner: Label
+var _banner_panel: PanelContainer
+var _banner_lbl: Label
 var _clues: Label
 var _vote_grid: VBoxContainer
 var _lock_btn: Button
@@ -18,30 +14,24 @@ var _status: Label
 
 
 func _build() -> void:
-	var col := VBoxContainer.new()
-	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	col.add_theme_constant_override("separation", 8)
-	add_child(col)
+	var col := mount_card(CWStyle.WHITE, false, 560)
 
-	_banner = Label.new()
-	_banner.add_theme_color_override("font_color", HOT)
-	col.add_child(_banner)
+	_banner_panel = PanelContainer.new()
+	_banner_lbl = Label.new()
+	_banner_lbl.add_theme_font_override("font", CWStyle.font_mono())
+	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_panel.add_child(_banner_lbl)
+	col.add_child(_banner_panel)
 
-	var clues_title := Label.new()
-	clues_title.add_theme_color_override("font_color", DIM)
-	clues_title.text = "// CLUES"
-	col.add_child(clues_title)
+	col.add_child(caption("// CLUES"))
 	_clues = Label.new()
-	_clues.add_theme_color_override("font_color", FG)
+	_clues.add_theme_color_override("font_color", CWStyle.FG)
 	_clues.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_clues)
 
-	var vote_title := Label.new()
-	vote_title.add_theme_color_override("font_color", DIM)
-	vote_title.text = "// VOTE TO ELIMINATE"
-	col.add_child(vote_title)
+	col.add_child(caption("// VOTE TO ELIMINATE"))
 	_vote_grid = VBoxContainer.new()
-	_vote_grid.add_theme_constant_override("separation", 3)
+	_vote_grid.add_theme_constant_override("separation", 5)
 	col.add_child(_vote_grid)
 
 	var btn_row := HBoxContainer.new()
@@ -49,11 +39,13 @@ func _build() -> void:
 	col.add_child(btn_row)
 	_lock_btn = Button.new()
 	_lock_btn.text = "LOCK IN"
+	CWStyle.style_button(_lock_btn, CWStyle.PURPLE)
 	_lock_btn.pressed.connect(func(): send(CW.INTENT_LOCK_IN_VOTE))
 	btn_row.add_child(_lock_btn)
 	_end_btn = Button.new()
 	_end_btn.toggle_mode = true
 	_end_btn.text = "END GAME"
+	CWStyle.style_button(_end_btn, CWStyle.ORANGE)
 	_end_btn.pressed.connect(func(): send(CW.INTENT_VOTE_END_GAME))
 	btn_row.add_child(_end_btn)
 	_skip_btn = Button.new()
@@ -63,11 +55,11 @@ func _build() -> void:
 	btn_row.add_child(_skip_btn)
 	_advance_btn = Button.new()
 	_advance_btn.text = "FORCE VOTE"
+	CWStyle.style_button(_advance_btn, CWStyle.RED)
 	_advance_btn.pressed.connect(func(): send(CW.INTENT_ADVANCE_TO_VOTE))
 	btn_row.add_child(_advance_btn)
 
-	_status = Label.new()
-	_status.add_theme_color_override("font_color", DIM)
+	_status = caption("")
 	col.add_child(_status)
 
 
@@ -75,8 +67,16 @@ func render(p_view: Dictionary) -> void:
 	super.render(p_view)
 	var role := str(view.get("my_role", ""))
 	var word := str(view.get("my_secret_word", ""))
-	_banner.text = ("INTEL: [COMPROMISED]" if role == CW.ROLE_INFORMANT
-		else ("YOUR CODE WORD: %s" % word.to_upper()) if role != "" else "")
+	var compromised := role == CW.ROLE_INFORMANT
+	_banner_panel.add_theme_stylebox_override("panel", CWStyle.banner_box(compromised))
+	if compromised:
+		_banner_lbl.text = "INTEL: [COMPROMISED]"
+		_banner_lbl.add_theme_color_override("font_color", CWStyle.RED)
+	elif role != "":
+		_banner_lbl.text = "YOUR CODE WORD: %s" % word.to_upper()
+		_banner_lbl.add_theme_color_override("font_color", CWStyle.GREEN)
+	else:
+		_banner_lbl.text = ""
 
 	var lines: Array = []
 	for c in view.get("current_round_clues", []):
@@ -128,7 +128,9 @@ func _rebuild_votes(my_target: String, locked: bool) -> void:
 		btn.text = "%s   (%d)" % [str(p.get("display_name", "?")), votes_for]
 		btn.set_pressed_no_signal(pid == my_target)
 		btn.disabled = locked
-		btn.pressed.connect(func(): send(CW.INTENT_CAST_VOTE, {"target_id": pid}))
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# A selected target glows red (elimination); others keep the green terminal base.
 		if pid == my_target:
-			btn.add_theme_color_override("font_color", SEL)
+			CWStyle.style_button(btn, CWStyle.RED)
+		btn.pressed.connect(func(): send(CW.INTENT_CAST_VOTE, {"target_id": pid}))
 		_vote_grid.add_child(btn)

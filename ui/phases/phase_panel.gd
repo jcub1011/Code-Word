@@ -28,6 +28,46 @@ func send(kind: String, payload: Dictionary = {}) -> void:
 	intent.emit(kind, payload)
 
 
+# ── Shared UI builders (consistent CRT-card look across phases; see CWStyle) ──
+
+## A tracked uppercase mono heading (phase / card titles).
+static func heading(text: String, size: int = 22, color: Color = CWStyle.PURPLE, tracking: int = 2) -> Label:
+	var l := Label.new()
+	l.add_theme_font_override("font", CWStyle.font_tracked(tracking))
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.text = text
+	return l
+
+## A dim "// SECTION" caption in mono.
+static func caption(text: String) -> Label:
+	var l := Label.new()
+	l.add_theme_font_override("font", CWStyle.font_mono())
+	l.add_theme_color_override("font_color", CWStyle.DIM)
+	l.text = text
+	return l
+
+## Mount the standard bordered/rounded/shadowed card and return its content VBox. `centered`
+## vertically centres a short card; otherwise it sits at the top. `width` caps the card width.
+func mount_card(border: Color = CWStyle.PURPLE, centered: bool = false, width: int = 480) -> VBoxContainer:
+	var outer := VBoxContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer.alignment = BoxContainer.ALIGNMENT_CENTER if centered else BoxContainer.ALIGNMENT_BEGIN
+	add_child(outer)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", CWStyle.panel_box(border))
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if width > 0:
+		card.custom_minimum_size = Vector2(width, 0)
+	outer.add_child(card)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	card.add_child(col)
+	return col
+
+
 # ── Shared helpers ──
 func my_id() -> String:
 	return str(view.get("recipient_id", ""))
